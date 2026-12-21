@@ -1,4 +1,4 @@
-# QueryPilot: An Agentic Multi-Strategy RAG Assistant
+# AxiomAI: An Agentic Multi-Strategy RAG Assistant
 
 > A production-inspired Retrieval-Augmented Generation (RAG) system designed for JEE preparation reasoning, focusing on retrieval quality, explainability, and evaluation rather than simply generating answers.
 
