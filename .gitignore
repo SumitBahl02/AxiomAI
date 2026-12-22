@@ -20,6 +20,7 @@ frontend/dist-ssr/
 data/chroma/
 data/uploads/
 data/artifacts/
+data/bm25_index.pkl
 backend/app/memory/conversation.json
 
 # OS / editor

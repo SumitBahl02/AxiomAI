@@ -1,0 +1,63 @@
+{
+  "dataset": "sample_eval_dataset.json",
+  "corpus_chunks": 5,
+  "k": 3,
+  "results": [
+    {
+      "strategy": "dense_only",
+      "k": 3,
+      "num_samples": 5,
+      "skipped_unlabeled": 0,
+      "avg_precision_at_k": 0.3333,
+      "avg_recall_at_k": 1.0,
+      "avg_mrr": 1.0,
+      "avg_ndcg_at_k": 1.0,
+      "avg_context_precision": 1.0,
+      "avg_context_recall": 1.0,
+      "avg_latency_ms": 97.617,
+      "reranker_active_count": 0
+    },
+    {
+      "strategy": "bm25_only",
+      "k": 3,
+      "num_samples": 5,
+      "skipped_unlabeled": 0,
+      "avg_precision_at_k": 0.6333,
+      "avg_recall_at_k": 1.0,
+      "avg_mrr": 1.0,
+      "avg_ndcg_at_k": 1.0,
+      "avg_context_precision": 1.0,
+      "avg_context_recall": 1.0,
+      "avg_latency_ms": 0.842,
+      "reranker_active_count": 0
+    },
+    {
+      "strategy": "bm25_dense_rrf",
+      "k": 3,
+      "num_samples": 5,
+      "skipped_unlabeled": 0,
+      "avg_precision_at_k": 0.3333,
+      "avg_recall_at_k": 1.0,
+      "avg_mrr": 1.0,
+      "avg_ndcg_at_k": 1.0,
+      "avg_context_precision": 1.0,
+      "avg_context_recall": 1.0,
+      "avg_latency_ms": 91.842,
+      "reranker_active_count": 0
+    },
+    {
+      "strategy": "bm25_dense_rrf_cross_encoder",
+      "k": 3,
+      "num_samples": 5,
+      "skipped_unlabeled": 0,
+      "avg_precision_at_k": 0.3333,
+      "avg_recall_at_k": 1.0,
+      "avg_mrr": 1.0,
+      "avg_ndcg_at_k": 1.0,
+      "avg_context_precision": 1.0,
+      "avg_context_recall": 1.0,
+      "avg_latency_ms": 6040.864,
+      "reranker_active_count": 5
+    }
+  ]
+}

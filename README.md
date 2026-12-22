@@ -1,251 +1,88 @@
-# AxiomAI: An Agentic Multi-Strategy RAG Assistant
+# AxiomAI: Agentic Hybrid RAG Assistant with Evals & MCP
 
-> A production-inspired Retrieval-Augmented Generation (RAG) system designed for JEE preparation reasoning, focusing on retrieval quality, explainability, and evaluation rather than simply generating answers.
-
----
-
-## Overview
-
-AdaptiveRAG is an advanced Retrieval-Augmented Generation (RAG) system built to answer questions from pre-indexed JEE preparation material with high accuracy and transparency.
-
-Unlike conventional RAG chatbots that rely solely on vector search, AdaptiveRAG experiments with multiple retrieval strategies, evaluates their effectiveness, and provides complete visibility into how an answer is generated.
-
-The project is designed as an engineering showcase demonstrating modern GenAI system design using FastAPI, LangGraph, LangChain, ChromaDB, and advanced retrieval techniques.
+> A production-inspired **Agentic Hybrid RAG** system featuring a **LangGraph `StateGraph`** workflow, **BM25 + BGE Dense + Reciprocal Rank Fusion + Cross-Encoder** retrieval, quantitative **RAG evaluation**, and a **Model Context Protocol (MCP)** server.
 
 ---
 
-## Motivation
-
-Most RAG implementations follow a straightforward pipeline:
+## Architecture Overview
 
 ```
-Question
-    ↓
-Vector Search
-    ↓
-LLM
-    ↓
-Answer
+React / TypeScript UI  ──▶  FastAPI (/ask, /retrieval/trace, /index/status)
+                                    │
+                       LangGraph StateGraph / AdaptiveRetriever
+                   (Query Rewriting · Strategy Routing · Decomposition)
+                                    │
+             ┌──────────────────────┼──────────────────────┐
+             ▼                      ▼                      ▼
+     Hybrid Retrieval         Web Search Fallback    Self-Repairing
+   (BM25 + BGE Dense)          (Tavily Client)      Python REPL Agent
+             │                                       (3 auto-repairs)
+             ▼
+  Reciprocal Rank Fusion (k=60)
+             │
+   Cross-Encoder Reranker (ms-marco-MiniLM-L-6-v2)
+             │
+    Grounded Answer + Source Citations
 ```
 
-While simple, this approach often suffers from:
-
-* Poor retrieval for keyword-heavy queries
-* Missing relevant context
-* Hallucinated responses
-* No explainability
-* No evaluation framework
-
-AdaptiveRAG addresses these shortcomings by introducing a modular retrieval pipeline that combines traditional information retrieval with semantic search and modern reranking techniques.
+Alongside the REST API, `backend/mcp/server.py` exposes AxiomAI's Hybrid RAG search, QA, trace, and index status over the official **MCP Python SDK (`MCPServer`, `stdio` transport)**.
 
 ---
 
-# Goals
+## Implemented Capabilities
 
-The primary objectives of this project are:
+### 1. Hybrid Retrieval Pipeline (`backend/app/retrieval/`)
+- **Lexical Retrieval (`bm25_retriever.py`)**: `BM25Okapi` over shared chunk IDs (`chunk_id`), with regex tokenization, disk persistence (`data/bm25_index.pkl`), and automatic rebuild from ChromaDB on startup.
+- **Dense Retrieval (`vector_store.py`)**: `ChromaDB` backed by `BAAI/bge-small-en-v1.5` embeddings with deterministic `chunk_id` deduplication.
+- **Reciprocal Rank Fusion (`rrf.py`)**: Pure rank-based fusion (`RRF(d) = sum(1 / (k + rank(d)))`, configurable `RRF_K=60`) without mixing incomparable raw scores.
+- **Cross-Encoder Reranking (`reranker.py`)**: Lazy singleton `cross-encoder/ms-marco-MiniLM-L-6-v2` scoring fused candidates on CPU/GPU, with graceful fallback to RRF order when disabled or unavailable.
+- **Adaptive Gating & Citations (`adaptive_retriever.py`, `answer_generator.py`)**: Combines local distance gating (`LOCAL_DISTANCE_THRESHOLD=0.6`) with hybrid evidence checks, falls back to Tavily web search for out-of-domain queries, and formats `[Source, Page]` citations.
 
-* Build a modular and extensible retrieval engine.
-* Improve retrieval quality using hybrid search techniques.
-* Minimize hallucinations through better context selection.
-* Provide explainability for every generated response.
-* Benchmark multiple retrieval strategies.
-* Demonstrate production-inspired GenAI architecture.
+### 2. LangGraph & FastAPI Backend (`backend/app/`)
+- **LangGraph `StateGraph` (`graph/graph.py`, `graph/nodes.py`, `graph/state.py`)**: Compiles `construct_query -> route_query -> (python_node | adaptive_rag_node) -> END`.
+- **Pydantic v2 Config & Schemas (`config.py`, `models/retrieval.py`)**: `BaseSettings`-driven configuration and typed `RetrievalTrace` / `IndexStatus` responses.
+- **Non-Blocking FastAPI (`main.py`)**: Synchronous ingestion/retrieval offloaded via `starlette.concurrency.run_in_threadpool`; includes `GET /health`, `GET /index/status`, `GET /retrieval/trace`, `POST /ask`, and `POST /reset`.
 
----
+### 3. Evaluation Harness (`backend/evaluation/`)
+- **Deterministic Retrieval Metrics (`metrics/retrieval_metrics.py`)**: `Precision@K`, `Recall@K`, `MRR`, `nDCG@K`, `Context Precision`, and `Context Recall` (skipping unlabeled samples rather than counting them as passes).
+- **RAGAS & LLM-as-a-Judge (`metrics/ragas_eval.py`)**: Optional `ragas` evaluation (`faithfulness`, `context_precision`, `context_recall`, `answer_relevancy`) and structured `LLMJudgeEvaluator` kept separate from offline unit tests.
+- **Benchmark Runner (`runners/benchmark_retrieval.py`)**: Compares `dense_only`, `bm25_only`, `bm25_dense_rrf`, and `bm25_dense_rrf_cross_encoder` over `datasets/sample_eval_dataset.json` (synthetic fixture; real JEE corpus PDFs are not bundled in `data/`). Latest synthetic run outputs are written to `backend/evaluation/reports/retrieval_benchmark.md`.
 
-# Dataset
-
-The system operates on a pre-indexed corpus consisting of:
-
-* NCERT Physics, Chemistry, and Mathematics (Class 11–12)
-* JEE coaching notes and study modules
-* Official JEE Main previous year papers
-* Official JEE Advanced previous year papers
-* NTA JEE Main and JEE Advanced syllabus
-
-The corpus is indexed offline before serving user queries.
+### 4. MCP Server (`backend/mcp/`)
+- **Tools**: `search_knowledge_base`, `ask_knowledge_base`, `get_retrieval_trace`, `get_index_status` with Pydantic input validation.
+- **Resources**: `axiomai://index/status` and `axiomai://retrieval/config` (non-secret read-only snapshots).
 
 ---
 
-# High-Level Architecture
+## Commands
 
+### Install Dependencies
+```bash
+pip install -r backend/requirements.txt
 ```
-                    React Frontend
-                           │
-                    FastAPI Backend
-                           │
-                     Chat Service
-                           │
-                  LangGraph Workflow
-                           │
-                 Retrieval Engine
-                           │
-    ┌───────────┬────────────┬──────────────┐
-    │           │            │
-  BM25      Vector Search   Web Search
-    │           │
-    └────── Hybrid Retrieval ──────┘
-                   │
-        Reciprocal Rank Fusion
-                   │
-         Cross Encoder Reranker
-                   │
-       Contextual Compression
-                   │
-             Citation Builder
-                   │
-                 LLM
-                   │
-              Final Response
+
+### Run FastAPI Server
+```bash
+uvicorn backend.app.main:app --reload
+```
+
+### Run Automated Tests (CI Suite)
+```bash
+pytest tests/test_health.py tests/test_vector_store.py tests/test_llm_router.py tests/test_hybrid_retrieval.py tests/test_evaluation.py tests/test_mcp_server.py tests/test_langgraph_and_api.py -v
+```
+
+### Run Retrieval Strategy Benchmark
+```bash
+python -m backend.evaluation.runners.benchmark_retrieval
+```
+
+### Start MCP Server (`stdio`)
+```bash
+python -m backend.mcp.server
 ```
 
 ---
 
-# Retrieval Pipeline
-
-Every query passes through the following stages:
-
-1. Intent Detection
-2. Query Rewriting
-3. Hybrid Retrieval
-4. Reciprocal Rank Fusion
-5. Cross-Encoder Reranking
-6. Contextual Compression
-7. Prompt Construction
-8. Response Generation
-9. Citation Verification
-
-Each stage is independently testable and replaceable.
-
----
-
-# Explainability
-
-AdaptiveRAG exposes the retrieval process behind every answer.
-
-Users can inspect:
-
-* Original Query
-* Rewritten Query
-* BM25 Results
-* Vector Search Results
-* Hybrid Retrieval Output
-* Reranked Chunks
-* Compressed Context
-* Final Prompt
-* Source Citations
-
-This makes the system easier to debug and significantly improves trust in generated responses.
-
----
-
-# Evaluation
-
-Instead of evaluating only the final answer, AdaptiveRAG benchmarks the retrieval pipeline itself.
-
-Metrics include:
-
-* Precision@k
-* Recall@k
-* Mean Reciprocal Rank (MRR)
-* Context Precision
-* Context Recall
-* Answer Relevancy
-* Faithfulness
-* Latency
-* Token Usage
-
-These benchmarks help quantify the impact of different retrieval strategies.
-
----
-
-# Technology Stack
-
-## Backend
-
-* Python
-* FastAPI
-* LangChain
-* LangGraph
-* PostgreSQL
-
-## Retrieval
-
-* ChromaDB
-* BM25
-* Reciprocal Rank Fusion
-* Cross-Encoder Reranker
-* Contextual Compression
-
-## Frontend
-
-* React
-* TypeScript
-* Axios
-
-## LLM
-
-* OpenAI GPT Models
-
----
-
-# Project Structure
-
-```
-adaptive-rag/
-
-backend/
-    app/
-        api/
-        config/
-        retrieval/
-        graph/
-        services/
-        tools/
-        evaluation/
-        prompts/
-        database/
-        utils/
-
-frontend/
-
-data/
-
-docs/
-
-tests/
-```
-
----
-
-# Planned Features
-
-* Advanced Hybrid Retrieval
-* Query Rewriting
-* Reciprocal Rank Fusion
-* Cross-Encoder Reranking
-* Contextual Compression
-* Tool Calling
-* Explainability Mode
-* Retrieval Benchmarks
-* Source Citations
-* LangSmith Tracing
-
----
-
-# Future Work
-
-* Adaptive retrieval strategies based on query intent.
-* GraphRAG integration.
-* Domain-specific fine-tuned embeddings.
-* Multi-modal document support.
-* Offline evaluation dashboard.
-* Multi-model benchmarking.
-
----
-
-# License
-
-This project is intended for educational and research purposes.
-
-Commercial use of copyrighted study material should comply with the respective publishers' licensing terms.
+## Known Limitations
+- The repository does not bundle copyrighted JEE PDFs in `data/`; `backend/evaluation/datasets/sample_eval_dataset.json` is a synthetic fixture for deterministic testing and strategy comparison.
+- Live `/ask` generation and `RAGAS` / `LLMJudgeEvaluator` require configured LLM (`GEMINI_API_KEY` or local Ollama) and `TAVILY_API_KEY` credentials in `backend/.env`.

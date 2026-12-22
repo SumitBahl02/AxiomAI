@@ -1,0 +1,57 @@
+[
+  {
+    "sample_id": "SYN-01",
+    "query": "What is the exact cutoff code JEE-ADV-9042 for seat allocation?",
+    "relevant_chunk_ids": ["chunk_jee_9042"],
+    "reference_answer": "Exact token JEE-ADV-9042 specifies the mock seat allocation verification protocol.",
+    "reference_contexts": [
+      "Policy bulletin JEE-ADV-9042 defines the mock seat allocation verification protocol and round-1 freeze window."
+    ],
+    "category": "exact_identifier",
+    "difficulty": "easy"
+  },
+  {
+    "sample_id": "SYN-02",
+    "query": "How does conservation of angular momentum apply when net external torque is zero?",
+    "relevant_chunk_ids": ["chunk_phys_angmom"],
+    "reference_answer": "When net external torque on a rigid body or system is zero, total angular momentum L remains constant.",
+    "reference_contexts": [
+      "Rotational Mechanics: If net external torque tau_ext = 0, angular momentum L = I * omega is conserved across collisions and radius changes."
+    ],
+    "category": "conceptual_physics",
+    "difficulty": "medium"
+  },
+  {
+    "sample_id": "SYN-03",
+    "query": "Explain Le Chatelier principle for exothermic equilibrium under rising temperature.",
+    "relevant_chunk_ids": ["chunk_chem_eq"],
+    "reference_answer": "For an exothermic equilibrium, raising temperature shifts the reaction backward toward reactants and lowers Kc.",
+    "reference_contexts": [
+      "Chemical Equilibrium: By Le Chatelier principle, increasing temperature favors the endothermic direction, shifting exothermic reactions toward reactants."
+    ],
+    "category": "chemistry_equilibrium",
+    "difficulty": "medium"
+  },
+  {
+    "sample_id": "SYN-04",
+    "query": "When does Bayes theorem update posterior probability from prior and likelihood?",
+    "relevant_chunk_ids": ["chunk_math_bayes"],
+    "reference_answer": "Bayes theorem computes P(A|B) = P(B|A) * P(A) / P(B) using prior P(A) and likelihood P(B|A).",
+    "reference_contexts": [
+      "Probability Theory: Bayes theorem relates conditional and marginal probabilities as P(A|B) = P(B|A)P(A)/P(B) when P(B) > 0."
+    ],
+    "category": "mathematics",
+    "difficulty": "easy"
+  },
+  {
+    "sample_id": "SYN-05",
+    "query": "What error code ERR-CHROMA-600 indicates web fallback threshold?",
+    "relevant_chunk_ids": ["chunk_rag_gate"],
+    "reference_answer": "ERR-CHROMA-600 triggers when vector distance exceeds 0.6 and routes the query to web search.",
+    "reference_contexts": [
+      "Retrieval Gating: Code ERR-CHROMA-600 marks queries whose minimum Chroma cosine distance exceeds 0.6, triggering web fallback."
+    ],
+    "category": "exact_identifier",
+    "difficulty": "hard"
+  }
+]
